@@ -7,14 +7,15 @@ Measured locally on 2026-12-09 against live sources (dry run, local SQLite; Turs
 |---|---|
 | First full run (all 7,220 sources new) | 6 min 58 s · 7,468 HTTP requests · 1.26 GB · 54 throttled (recovered by host cool-down) |
 | Steady-state run (~10 min after previous, 1,657 due) | 83 s · 1,776 requests · 1,456 × 304 Not Modified · 4 new jobs |
-| DB rows written, steady runs | 95–470 per run (one-time status transitions dominate early runs) |
+| Representative run with expanded tiers (10 min after previous) | 2,062 due · 69 s · 2,184 requests · 1,772 × 304 · 8 throttled · 12 new jobs · 620 rows written |
+| DB rows written, steady runs | 95–620 per run (early runs include one-time status transitions) |
 | Relevant jobs stored | 23,162 (≈ half Excluded as senior/ineligible but kept for review) |
 | Cross-source duplicates merged | 1,149 confirmed; 125 potential (kept, labelled) |
 | Employer posting date available | 99 % of stored jobs |
 | Official posted compensation | 5,471 jobs (24 %); never estimated |
 | First-run alerts (P0/P1, verified post ≤ 24 h) | 141 → 118 after the false-positive fixes; delivered ≤ 40 per run |
 
-**Estimated free-tier usage (steady state):** ~250 row writes/run × 4,320 runs ≈ 1.1 M/month (Turso limit 10 M);
+**Estimated free-tier usage (steady state):** ≤ 620 row writes/run × 4,320 runs ≈ 2.7 M/month (upper bound) (Turso limit 10 M);
 ~15 k rows returned/run ≈ 65 M/month (limit 500 M rows *scanned* — verify in the Turso dashboard after a week);
 daily discovery ≈ 120 k writes/month. GitHub Actions: unlimited (public repo).
 
