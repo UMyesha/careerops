@@ -1,0 +1,45 @@
+# Scoring, alerting, baseline and polling configuration.
+# Scores are prioritization aids (0–100), NOT probabilities of an interview or offer.
+weights:            # relative weights; normalized at runtime
+  role: 25          # how central software engineering is to the role
+  experience: 20    # fit with 0–2 (primary), 2–3 (reasonable), 3–5 (stretch) years
+  eligibility: 20   # eligibility classification
+  location: 15      # NYC > NJ > remote-US > other US
+  skills: 10        # overlap with VERIFIED profile skills only
+  freshness: 5      # how recently the employer posted it (if known)
+  employer_priority: 5  # capped so prestige cannot dominate
+
+thresholds:         # score >= threshold
+  P0: 86
+  P1: 74
+  P2: 58            # below P2 => P3 (kept, not alerted by default)
+
+alerts:
+  priorities: [P0, P1, P2]          # which priorities produce a Discord alert
+  priority_channel_for: [P0, P1]    # these go to #priority-jobs; others to their category channel
+  max_posted_age_days: 60           # don't alert listings the employer posted longer ago than this (still stored)
+  max_alerts_per_run: 40            # flood guard; overflow is summarized in #system-status
+  muted_channels: []                # e.g. [other-tech]
+
+baseline:
+  first_run_recent_hours: 24        # on the very first run, only alert jobs posted (verified) within this window...
+  first_run_priorities: [P0, P1]    # ...and with these priorities
+  new_source_alert_window_days: 3   # a source added later still alerts system-new jobs posted within this window
+
+polling:
+  tier_minutes: { high: 10, normal: 20, low: 60, dormant: 360 }   # direct ATS boards by tier; dormant = valid board with no relevant listings at last check
+  run_deadline_seconds: 420         # stop starting new fetches after 7 min (Actions job timeout is 9 min)
+  global_concurrency: 24
+  default_host_concurrency: 4
+  per_host_concurrency:
+    boards-api.greenhouse.io: 8
+    api.lever.co: 4
+    api.ashbyhq.com: 4
+    api.smartrecruiters.com: 4
+    raw.githubusercontent.com: 4
+  detail_fetch_limit_per_run: 60    # official job-detail fetches for new candidate jobs
+  max_fetches_per_run: 2500         # capacity budget: expected board fetches per 10-min run (tiers stretch above this)
+
+health:
+  failures_before_broken: 3
+  watchdog_minutes: 45

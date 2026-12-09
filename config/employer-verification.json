@@ -1,0 +1,13 @@
+{
+  "verified_at": "2026-12-04T00:53:28.084Z",
+  "candidates": 608,
+  "verified_endpoints": 304,
+  "manual": 294,
+  "by_ats": {
+    "ashby": 100,
+    "greenhouse": 177,
+    "lever": 17,
+    "smartrecruiters": 10,
+    "none": 294
+  }
+}

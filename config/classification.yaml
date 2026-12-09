@@ -1,0 +1,114 @@
+# Deterministic industry classification. A job gets ONE primary category (used for routing) plus tags.
+# Resolution order: job_overrides > company_overrides > employer watchlist categories > big_tech list > keyword rules > other_tech.
+big_tech_companies:
+  - Google
+  - Alphabet
+  - Microsoft
+  - Amazon
+  - Amazon Web Services
+  - AWS
+  - Meta
+  - Apple
+  - NVIDIA
+  - Oracle
+  - IBM
+  - Adobe
+  - Salesforce
+  - Uber
+  - Datadog
+  - Cloudflare
+  - Snowflake
+  - Palantir
+  - MongoDB
+  - ServiceNow
+  - Atlassian
+  - Cisco
+  - Intuit
+  - Netflix
+  - Airbnb
+  - LinkedIn
+  - Intel
+  - AMD
+  - Qualcomm
+  - Dell
+  - HP
+  - VMware
+  - Workday
+  - TikTok
+  - ByteDance
+  - Spotify
+  - Shopify
+  - DoorDash
+  - Pinterest
+  - Snap
+  - Dropbox
+
+# Matched case-insensitively as whole words against company name (and description when available).
+keyword_rules:
+  fintech:
+    - bank
+    - banking
+    - capital
+    - securities
+    - trading
+    - financial
+    - finance
+    - fintech
+    - payments
+    - payment
+    - credit
+    - lending
+    - brokerage
+    - investment
+    - investments
+    - asset management
+    - hedge fund
+    - quant
+    - quantitative
+    - wealth
+    - insurance
+    - insurtech
+    - fidelity
+    - jpmorgan
+    - goldman
+    - morgan stanley
+    - citi
+    - citadel
+  healthtech:
+    - health
+    - healthcare
+    - medical
+    - clinical
+    - hospital
+    - pharma
+    - pharmaceutical
+    - biotech
+    - therapeutics
+    - genomics
+    - oncology
+    - ehr
+    - fhir
+    - hl7
+    - patient
+    - care
+    - medicine
+    - diagnostics
+  startups:
+    - seed
+    - series a
+    - series b
+    - y combinator
+    - yc
+    - venture-backed
+    - early-stage
+  big_tech: []
+  other_tech: []
+
+# Manual overrides (normalized company name -> category).
+company_overrides:
+  capital one: fintech
+  bloomberg: fintech
+  epic: healthtech
+
+# Manual per-job overrides keyed by CareerOps job id (keep private overrides in classification.local.yaml).
+job_overrides: {}

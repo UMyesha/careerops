@@ -1,0 +1,115 @@
+# Aggregated upstream feed registry (Layer A). Direct employer ATS boards (Layer B) live in employers.yaml
+# and in the private database (auto-discovered employers).
+#
+# permission:
+#   permitted  - license/terms cover automated retrieval of the DATASET for private noncommercial use
+#   unclear    - no license / no terms; kept DISABLED with a manual browsing link (see docs/SOURCES.md)
+#   prohibited - terms forbid this use; never enabled
+# Facts below were verified on 2026-12-03 (see docs/SOURCES.md for evidence).
+sources:
+  - key: vanshb03-newgrad-2027
+    name: vanshb03/New-Grad-2027
+    enabled: true
+    kind: simplify_style
+    url: https://raw.githubusercontent.com/vanshb03/New-Grad-2027/dev/.github/scripts/listings.json
+    homepage: https://github.com/vanshb03/New-Grad-2027
+    format: JSON array (Simplify-style listings.json)
+    license: MIT (repository, which contains the dataset)
+    permission: permitted
+    permission_notes: MIT license applies to the repository contents, including listings.json; README has no additional data restrictions.
+    attribution: "Data from vanshb03/New-Grad-2027 (MIT)."
+    claimed_update_frequency: not stated
+    observed_update_frequency: every 0.5–3 h (2026-12-03)
+    poll_every_min: 10
+    stale_after_hours: 24
+    important: true
+    limitations: Apply links are go.vansh.nyc shortlinks; resolved to the employer URL via allowlisted HEAD redirect. Not every row is SWE.
+
+  - key: headcountlabs-newgrad-swe
+    name: HeadcountLabs/new-grad-software-engineer-jobs
+    enabled: true
+    kind: headcount_csv
+    url: https://raw.githubusercontent.com/HeadcountLabs/new-grad-software-engineer-jobs/main/data/jobs.csv
+    homepage: https://github.com/HeadcountLabs/new-grad-software-engineer-jobs
+    format: CSV
+    license: ODbL 1.0 (database) / DbCL (contents)
+    permission: permitted
+    permission_notes: Open Database License explicitly covers the dataset. Job description text remains the employer's.
+    attribution: "Contains data from Headcount Labs (https://headcountlabs.com), ODbL 1.0."
+    claimed_update_frequency: daily
+    observed_update_frequency: daily ~09:37 UTC
+    poll_every_min: 60
+    stale_after_hours: 50
+    important: true
+    limitations: Small (tens of open jobs). Daily refresh.
+
+  - key: ambicuity-newgrad
+    name: ambicuity/New-Grad-Jobs
+    enabled: true
+    kind: ambicuity
+    url: https://jobs.riteshrana.engineer/jobs.json
+    homepage: https://github.com/ambicuity/New-Grad-Jobs
+    format: JSON object {meta, jobs[]} (~18 MB)
+    license: MIT (code); published terms allow automated access and use of the data
+    permission: permitted
+    permission_notes: Site terms state automated access is allowed; employers' posting text is not licensed by the maintainer.
+    attribution: "Data from ambicuity/New-Grad-Jobs."
+    claimed_update_frequency: every 30 min
+    observed_update_frequency: 2–4x/day; health reported 'degraded' on 2026-12-03
+    poll_every_min: 60
+    stale_after_hours: 24
+    important: false
+    max_bytes: 40000000
+    limitations: Broad and noisy (non-US, non-SWE); filtered heavily. Some links are indeed.com redirects (flagged, not preferred).
+
+  - key: hn-whoishiring
+    name: Hacker News "Who is hiring?" (Algolia API)
+    enabled: true
+    kind: hn_algolia
+    url: https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=5
+    homepage: https://news.ycombinator.com/submitted?id=whoishiring
+    format: JSON (official public HN Search API)
+    license: HN API public; comment text belongs to its authors
+    permission: permitted
+    permission_notes: Official public API intended for programmatic access.
+    attribution: "Hacker News Who is hiring (via hn.algolia.com)."
+    claimed_update_frequency: monthly thread, comments continuously
+    observed_update_frequency: monthly thread
+    poll_every_min: 60
+    stale_after_hours: 840
+    important: false
+    max_bytes: 15000000
+    limitations: Free-text comments; title/company/location extraction is heuristic. Apply link is often an email or careers page.
+
+  # ---- Disabled: permission unclear (no license, no terms). Manual browsing only. ----
+  - key: simplify-newgrad
+    name: SimplifyJobs/New-Grad-Positions
+    enabled: false
+    kind: simplify_style
+    url: https://raw.githubusercontent.com/SimplifyJobs/New-Grad-Positions/dev/.github/scripts/listings.json
+    homepage: https://github.com/SimplifyJobs/New-Grad-Positions
+    format: JSON array
+    license: none
+    permission: unclear
+    permission_notes: No LICENSE file and no reuse terms. A public permission request (SimplifyJobs/Summer2027-Internships issue 9700, opened 2026-09-30) has had no maintainer reply as of 2026-12-03.
+    attribution: "SimplifyJobs/New-Grad-Positions"
+    observed_update_frequency: ~30 min
+    poll_every_min: 10
+    limitations: Disabled until permission is granted.
+    manual_browse_url: https://github.com/SimplifyJobs/New-Grad-Positions
+
+  - key: agnikulu-jobpostings
+    name: Agnikulu/Job-Postings
+    enabled: false
+    kind: simplify_style
+    url: https://raw.githubusercontent.com/Agnikulu/Job-Postings/main/jobs_archive.json
+    homepage: https://github.com/Agnikulu/Job-Postings
+    format: JSON object keyed by URL (adapter NOT implemented)
+    license: none
+    permission: unclear
+    permission_notes: No LICENSE file and no reuse terms.
+    attribution: "Agnikulu/Job-Postings"
+    observed_update_frequency: hourly
+    poll_every_min: 60
+    limitations: Disabled until permission is granted; adapter not implemented.
+    manual_browse_url: https://github.com/Agnikulu/Job-Postings

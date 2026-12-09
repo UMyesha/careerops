@@ -1,0 +1,22 @@
+# --- PRIVATE DATA: never commit ---
+profile/*
+!profile/README.md
+resumes/
+exports/
+backups/
+data/
+*.db
+*.db-*
+*.sqlite
+.env
+.env.*
+!.env.example
+config/*.local.yaml
+# --- build/tooling ---
+node_modules/
+dist/
+coverage/
+.vitest/
+*.log
+.DS_Store
+.claude/settings.local.json

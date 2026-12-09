@@ -1,0 +1,45 @@
+# PUBLIC TEMPLATE ONLY. Copy to profile/profile.yaml (gitignored) and fill in your real details.
+# Rules:
+#  - skills.verified: list ONLY skills you can demonstrate. Nothing is inferred from your degree or project names.
+#  - Unknown facts stay "unknown"; listings that depend on them are marked "Uncertain", never failed.
+candidate:
+  location: "City, ST"
+  education:
+    - degree: "BS"
+      field: "Computer Science"
+      school: "Example University"
+      graduation: "2026-05"
+  experience:
+    professional_swe_years: 0
+    swe_internships: 0
+    other_roles:
+      - role: "Example non-software role"
+        domain: "example-domain"
+        years: null
+  coursework: []
+  links: {}            # e.g. github: https://github.com/<you>
+  resume_path: ""      # local path only, e.g. resumes/resume.pdf (gitignored)
+
+work_authorization:
+  us_work_authorized: unknown        # true | false | unknown
+  needs_sponsorship_now: unknown
+  needs_sponsorship_future: unknown
+  us_citizen: unknown
+  security_clearance: unknown        # none | active | unknown
+
+preferences:
+  relocation: case_by_case           # yes | no | case_by_case
+  max_required_years: 5
+  employment_types: [full-time, contract, part-time, fixed-term]
+
+skills:
+  verified: []        # e.g. [python, typescript, sql]
+  learning: []
+
+projects:
+  - name: "Example Project"
+    summary: "One-line description."
+    url: ""
+    technologies: []          # technologies you actually used
+    technologies_confirmed: false
+    domains: []               # e.g. [healthcare, testing]

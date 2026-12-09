@@ -1,0 +1,39 @@
+{
+  "name": "careerops",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal job discovery and career intelligence system (private, noncommercial).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "poll": "tsx src/cli/poll.ts",
+    "health": "tsx src/cli/health.ts",
+    "export": "tsx src/cli/export.ts",
+    "show": "tsx src/cli/show-job.ts",
+    "verify:employers": "tsx src/cli/verify-employers.ts",
+    "secrets:push": "tsx src/cli/secrets-push.ts",
+    "notify:test": "tsx src/cli/notify-test.ts",
+    "audit:public": "tsx src/cli/audit-public.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "discover:employers": "tsx src/cli/discover-employers.ts",
+    "audit:employers": "tsx src/cli/audit-employers.ts",
+    "profile:push": "tsx src/cli/secrets-push.ts --profile-only",
+    "track": "tsx src/cli/track.ts"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "csv-parse": "^7.0.3",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
