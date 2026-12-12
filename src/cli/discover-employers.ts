@@ -30,6 +30,11 @@ function prettify(token: string): string {
 
 async function main() {
   loadDotenv();
+  // In GitHub Actions without a configured database, do nothing (avoids polling into a throwaway runner DB before setup).
+  if (process.env.GITHUB_ACTIONS === "true" && !process.env.DATABASE_URL) {
+    console.log(JSON.stringify({ event: "not_configured", detail: "DATABASE_URL secret not set; skipping" }));
+    return;
+  }
   const f = flags();
   const limit = Number(typeof f.limit === "string" ? f.limit : 400);
   const deadline = Date.now() + Number(typeof f.minutes === "string" ? f.minutes : 25) * 60_000;

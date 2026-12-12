@@ -12,6 +12,11 @@ import { flags, loadDotenv } from "./args.js";
  */
 async function main() {
   loadDotenv();
+  // In GitHub Actions without a configured database, do nothing (avoids polling into a throwaway runner DB before setup).
+  if (process.env.GITHUB_ACTIONS === "true" && !process.env.DATABASE_URL) {
+    console.log(JSON.stringify({ event: "not_configured", detail: "DATABASE_URL secret not set; skipping" }));
+    return;
+  }
   const f = flags();
   const dryRun = !!f["dry-run"];
   const cfg = loadAll();
