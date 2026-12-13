@@ -48,6 +48,12 @@ Dead-man's switch: Healthchecks.io. See `docs/ARCHITECTURE.md`.
 - Write budget: source rows written on material change; heartbeat hourly for feeds, 6 h for ATS boards.
 
 ## Status (update every session)
+- 2026-12-13: DEPLOYED. Repo UMyesha/careerops (public, default branch `main`; `feat/phase1-mvp` kept). Workflows registered
+  (they only registered after the first push to `main`); actionlint clean; CI green on Actions; unconfigured-DB guard verified.
+  Turso seeded (employer registry copied from local validation; one-time baseline via local `poll --no-deadline`, 29m50s,
+  22,647 jobs, 13 alerts). Secrets set via `npm run secrets:push`. First production dispatch run succeeded (5.6 min, 3,725
+  sources). Pending: confirm the cron schedule fires (first scheduled runs on new workflows can lag) — check
+  `gh run list -w poll --event schedule` and Healthchecks.io. Discord channel `deadlines` exists (Phase 4 use).
 - 2026-12-09: Phase 1 code complete; tests passing; employer identity audit done; automated discovery validated ~6.9k live
   boards locally. Workflows written. NOT yet deployed — waiting on user account setup (Discord, Turso, Healthchecks, repo approval).
   Measurements and remaining steps: see `docs/ROADMAP.md`.
