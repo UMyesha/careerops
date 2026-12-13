@@ -20,7 +20,7 @@ async function main() {
         a.status AS app_status, a.applied_at,
         (SELECT group_concat(source_key, ' ') FROM job_sources s WHERE s.job_id = j.id) AS sources
       FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
-      ${f.all ? "" : "WHERE j.status = 'open'"}
+      ${f.all ? "" : "WHERE j.status IN ('open', 'removed_upstream')"} -- feed-only removals stay visible (feeds rotate rows); status column labels them
       ORDER BY CASE j.priority WHEN 'P0' THEN 0 WHEN 'P1' THEN 1 WHEN 'P2' THEN 2 WHEN 'P3' THEN 3 ELSE 4 END, j.first_seen_at DESC`)
   ).rows;
   const data = rows.map((r) => {
