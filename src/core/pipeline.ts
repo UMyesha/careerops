@@ -68,6 +68,8 @@ export interface RunOptions {
   /** Skip network enrichment (shortlinks, official detail fetch). */
   offline?: boolean;
   onlySources?: string[];
+  /** One-time local baseline seeding: no run deadline (never use in Actions). */
+  noDeadline?: boolean;
 }
 
 export interface RunSummary {
@@ -113,7 +115,7 @@ export async function runPoll(db: Db, cfg: AppConfig, opts: RunOptions): Promise
   const nowIso = now.toISOString();
   const pol = cfg.scoring.polling;
   configureHttp(pol.per_host_concurrency, pol.default_host_concurrency, pol.global_concurrency);
-  const deadline = Date.now() + pol.run_deadline_seconds * 1000;
+  const deadline = opts.noDeadline ? Number.POSITIVE_INFINITY : Date.now() + pol.run_deadline_seconds * 1000;
   const hardDeadline = deadline + 90_000;
 
   const prevRunIso = await getMeta(db, "last_run_started_at");

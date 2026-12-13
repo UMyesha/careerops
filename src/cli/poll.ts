@@ -32,6 +32,7 @@ async function main() {
       forceAll: !!f.force,
       offline: !!f.offline,
       onlySources: typeof f.only === "string" ? f.only.split(",") : undefined,
+      noDeadline: !!f["no-deadline"] && process.env.GITHUB_ACTIONS !== "true",
     });
     const hooks = parseWebhooks(process.env.DISCORD_WEBHOOKS_JSON);
     const delivery = await deliverOutbox(db, hooks, dryRun ? dryRunSender : discordSender, { limit: cfg.scoring.alerts.max_alerts_per_run, dryRun });
