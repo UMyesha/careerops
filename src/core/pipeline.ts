@@ -70,6 +70,8 @@ export interface RunOptions {
   onlySources?: string[];
   /** One-time local baseline seeding: no run deadline (never use in Actions). */
   noDeadline?: boolean;
+  /** Free-tier economy mode (see core/budget.ts): 1 = non-high tiers polled half as often; 2 = feeds + high tier only. */
+  economy?: 0 | 1 | 2;
 }
 
 export interface RunSummary {
@@ -135,7 +137,10 @@ export async function runPoll(db: Db, cfg: AppConfig, opts: RunOptions): Promise
   for (const r of (await db.execute(`SELECT * FROM sources`)).rows) stateRows.set(String(r.key), r as unknown as SourceRow);
 
   applyDynamicTiers(planned, stateRows, cfg, now);
-  const due = planned.filter((s) => opts.forceAll || deferred.has(s.key) || !stateRows.has(s.key) || isDue(s.key, s.interval, now, prevRun));
+  const high = pol.tier_minutes.high;
+  if (opts.economy === 1) for (const s of planned) if (s.kind !== "feed" && s.interval > high) s.interval *= 2;
+  const allowed = (s: PlannedSource) => opts.economy !== 2 || s.kind === "feed" || s.interval <= high;
+  const due = planned.filter((s) => allowed(s) && (opts.forceAll || deferred.has(s.key) || !stateRows.has(s.key) || isDue(s.key, s.interval, now, prevRun)));
   // Priority order: feeds and high-priority boards first, so a deadline cut-off affects only the long tail.
   due.sort((a, b) => rank(a) - rank(b));
 
@@ -169,6 +174,10 @@ export async function runPoll(db: Db, cfg: AppConfig, opts: RunOptions): Promise
         return;
       }
       summary.sources_ok++;
+      // Change detection covers only the relevant candidate jobs (plus the full id set is checked for removals of
+      // tracked jobs inside processSource). Edits to irrelevant listings on a large board no longer count as a change,
+      // which avoids reprocessing and rewriting the source row (dominant Turso write cost, measured 2026-12-17).
+      if (!r.stats.not_modified) r.content_hash = relevantHash(r);
       if (r.stats.not_modified || (st?.content_hash && st.content_hash === r.content_hash && st.baseline_done)) {
         if (r.stats.not_modified) summary.sources_not_modified++;
         else summary.sources_unchanged++;
@@ -297,6 +306,9 @@ export function scrub(msg: string): string {
 // Source health
 // ------------------------------------------------------------------------------------------------
 
+/** Why source rows were written this process (write-budget diagnostics; aggregate counts only). */
+export const sourceWriteReasons: Record<string, number> = {};
+
 async function recordFailure(db: Db, s: PlannedSource, st: SourceRow | undefined, err: Error, now: Date, threshold: number): Promise<{ status: string; alert?: string }> {
   const fails = (st?.consecutive_failures ?? 0) + 1;
   const permanent = err instanceof HttpError && !err.retryable;
@@ -333,10 +345,14 @@ async function recordSuccess(db: Db, s: PlannedSource, st: SourceRow | undefined
   }
   // Write-minimization: skip the write when nothing material changed and the heartbeat is recent.
   // Heartbeat: feeds hourly (staleness monitoring); ATS boards every 6 h (thousands of boards; keeps Turso writes low).
-  const heartbeatMin = s.kind === "feed" ? 55 : 360;
+  // ATS heartbeat 20 h keeps "monitored in the last 24 h" accurate while costing ~1 write per board per day.
+  const heartbeatMin = s.kind === "feed" ? 55 : 1200;
   const heartbeatDue = !st?.updated_at || now.getTime() - new Date(st.updated_at).getTime() > heartbeatMin * 60_000;
-  const material = !st || info.changed || st.status !== status || st.consecutive_failures > 0 || alerted !== (st.alerted_status ?? null) || r.etag !== (st.etag ?? undefined);
+  // A new ETag alone is not material: storing it only saves bandwidth (a 200 instead of a 304), never correctness.
+  const material = !st || info.changed || st.status !== status || st.consecutive_failures > 0 || alerted !== (st.alerted_status ?? null);
   if (!material && !heartbeatDue) return { status, alert };
+  const reason = !st ? "new" : info.changed ? "changed" : st.status !== status ? "status" : st.consecutive_failures > 0 ? "recovered" : alerted !== (st.alerted_status ?? null) ? "alert" : "heartbeat";
+  sourceWriteReasons[reason] = (sourceWriteReasons[reason] ?? 0) + 1;
   await db.execute({
     sql: `INSERT INTO sources (key, kind, name, status, last_attempt_at, last_success_at, consecutive_failures, last_error, last_data_change_at, last_new_job_at, etag, last_modified, content_hash,
             total_listings, relevant_listings, unique_companies, new_listings_total, baseline_done, alerted_status, updated_at)
@@ -373,6 +389,11 @@ interface ProcessResult {
   alerts: number;
   baselineSuppressed: number;
   incomplete: boolean;
+}
+
+/** Hash of the relevant (candidate) jobs in a payload, order-independent. */
+export function relevantHash(r: AdapterResult): string {
+  return "r1:" + shortHash(r.jobs.filter(isCandidate).map((j) => `${j.source_job_id}=${rawHash(j)}`).sort().join("\n"), 16);
 }
 
 function rawHash(j: NormalizedJob): string {
@@ -674,10 +695,11 @@ export async function enqueueJobAlert(db: Db, cfg: AppConfig, jobId: string, kin
 }
 
 export function isIndividualAlert(a: Assessment, cfg: AppConfig): boolean {
-  if (a.is_internship) return false;
-  if (a.priority === "P0") return true;
-  const entrySignal = a.seniority === "entry" || (a.experience.min_years !== undefined && a.experience.min_years <= 1 && a.experience.required !== false);
-  return a.priority === "P1" && cfg.scoring.alerts.priority_channel_for.includes("P1") && entrySignal;
+  const al = cfg.scoring.alerts;
+  if (a.is_internship) return false; // internships are routed to digests / the opportunities summary
+  if (!al.individual_priorities.includes(a.priority as never)) return false;
+  if (!al.require_entry_signal_for.includes(a.priority as never)) return true;
+  return a.seniority === "entry" || (a.experience.min_years !== undefined && a.experience.min_years <= 1 && a.experience.required !== false);
 }
 
 export function digestLine(job: JobForAlert): string {
@@ -701,7 +723,7 @@ async function baselineSummary(db: Db): Promise<string> {
  * After a scheduler gap, individual alerts still undelivered after `hours` are no longer urgent: fold them into the
  * category digest instead of flooding #priority-jobs late. Each job is still notified exactly once.
  */
-export async function demoteLateAlerts(db: Db, _cfg: AppConfig, now = new Date(), hours = 24): Promise<number> {
+export async function demoteLateAlerts(db: Db, cfg: AppConfig, now = new Date(), hours = cfg.scoring.alerts.late_alert_hours): Promise<number> {
   const before = new Date(now.getTime() - hours * 3600_000).toISOString();
   const rows = (await db.execute({ sql: `SELECT id, job_id FROM notifications WHERE status = 'pending' AND job_id IS NOT NULL AND created_at < ?`, args: [before] })).rows;
   let n = 0;

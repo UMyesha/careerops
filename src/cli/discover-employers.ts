@@ -10,6 +10,7 @@ import { isCandidate } from "../core/assess.js";
 import { normCompany } from "../core/text.js";
 import { log } from "../core/log.js";
 import { flags, loadDotenv } from "./args.js";
+import { recordProcessUsage } from "../core/budget.js";
 
 /**
  * Automatic employer discovery + validation (deterministic, no AI, no Claude usage).
@@ -155,6 +156,7 @@ async function main() {
   const totals = Object.fromEntries((await db.execute(`SELECT status, COUNT(*) c FROM employers GROUP BY status`)).rows.map((r) => [String(r.status), Number(r.c)]));
   log.info("discover_http", { hosts: httpStats });
   log.info("discover_complete", { new_from_feeds: fromFeeds, new_from_riley: fromRiley, validated_batch: validated, ...counts, totals });
+  await recordProcessUsage(db, new Date(), false);
   db.close();
 }
 

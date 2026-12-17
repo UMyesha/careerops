@@ -1,0 +1,21 @@
+# CareerOps scheduler — Cloudflare Workers free plan. Deploy from this folder: npx wrangler@4.175.0 deploy
+name = "careerops-scheduler"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# No public URL: no workers.dev subdomain, no preview URLs, no routes.
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+REPO = "UMyesha/careerops"
+WORKFLOW = "poll.yml"
+REF = "main"
+
+[observability]
+enabled = true   # Workers Logs (free plan): shows each tick's outcome; the token is never logged
+
+# Secret (set once, never committed):  npx wrangler@4.175.0 secret put GITHUB_TOKEN

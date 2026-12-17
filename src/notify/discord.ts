@@ -150,8 +150,8 @@ const DIGEST_MAX_LINES = 15;
  * Stale-alert expiry: job alerts still undelivered after ALERT_TTL_HOURS (e.g. after a scheduler outage) are marked
  * 'expired' instead of being flushed late. Returns the number expired (reported in #system-status by the caller).
  */
-export async function expireStale(db: Db, now = new Date()): Promise<number> {
-  const before = new Date(now.getTime() - ALERT_TTL_HOURS * 3600_000).toISOString();
+export async function expireStale(db: Db, now = new Date(), ttlHours = ALERT_TTL_HOURS): Promise<number> {
+  const before = new Date(now.getTime() - ttlHours * 3600_000).toISOString();
   const r = await db.execute({
     sql: `UPDATE notifications SET status = 'expired' WHERE job_id IS NOT NULL AND status IN ('pending','failed','digest') AND created_at < ?`,
     args: [before],
@@ -163,7 +163,9 @@ export async function expireStale(db: Db, now = new Date()): Promise<number> {
  * Converts queued digest lines into one message per channel (chunks of DIGEST_MAX_LINES) once the oldest line has waited
  * DIGEST_EVERY_MIN minutes. Member rows become 'digested' (each job is still notified exactly once, inside the digest).
  */
-export async function buildDigests(db: Db, now = new Date(), force = false): Promise<number> {
+export async function buildDigests(db: Db, now = new Date(), force = false, opts: { everyMin?: number; maxLines?: number } = {}): Promise<number> {
+  const everyMin = opts.everyMin ?? DIGEST_EVERY_MIN;
+  const maxLines = opts.maxLines ?? DIGEST_MAX_LINES;
   const rows = (await db.execute(`SELECT id, channel, payload, created_at FROM notifications WHERE status = 'digest' ORDER BY channel, id`)).rows;
   const byChannel = new Map<string, { id: number; line: string; created: string }[]>();
   for (const r of rows) {
@@ -176,9 +178,9 @@ export async function buildDigests(db: Db, now = new Date(), force = false): Pro
   let made = 0;
   for (const [channel, list] of byChannel) {
     const oldest = Math.min(...list.map((x) => new Date(x.created).getTime()));
-    if (!force && now.getTime() - oldest < DIGEST_EVERY_MIN * 60_000) continue;
-    for (let i = 0; i < list.length; i += DIGEST_MAX_LINES) {
-      const part = list.slice(i, i + DIGEST_MAX_LINES);
+    if (!force && now.getTime() - oldest < everyMin * 60_000) continue;
+    for (let i = 0; i < list.length; i += maxLines) {
+      const part = list.slice(i, i + maxLines);
       const key = `digest:${channel}:${part[0].id}`;
       const payload = {
         username: "CareerOps",

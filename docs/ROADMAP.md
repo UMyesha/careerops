@@ -1,6 +1,28 @@
 # Roadmap & measured status
 
-## Production review — 2026-12-17
+## Scheduling via Cloudflare + database write budget — 2026-12-17 (evening)
+- Approved: Cloudflare Worker Cron Trigger (free) dispatches `poll.yml` every 10 min (`scheduler/cloudflare/`).
+  Fine-grained PAT (this repo only, Actions read/write) stored as an encrypted Worker secret. No public endpoint.
+  Overlap guard: skip if a poll run is queued/in progress. Native cron kept as fallback; it exits if a poll started <8 min ago.
+- Database writes (measured on production, rows affected):
+  | Run | Sources fetched | Rows written | Of which `sources` |
+  |---|---|---|---|
+  | Catch-up before fixes | 5,056 | 3,596 | 2,714 |
+  | ~10 min later, before fixes | 2,704 | 1,832 | 1,095 |
+  | First run after fixes (one-time rehash) | 4,398 | 1,667 | 1,345 |
+  | ~10 min later, after fixes | 1,983 | **284** | 93 |
+  At 284/run: ~1.2 M writes/month at a true 10-minute cadence (~12% of the free 10 M). Part of the 284 is
+  backlog delivery (81 notification writes), so the long-run figure should be lower; to be re-measured over days.
+- Fixes: change detection hashes only relevant candidate jobs (irrelevant-listing churn no longer rewrites
+  source rows); a new ETag alone is no longer a write; ATS heartbeat 6 h → 20 h; indexes on notifications(job_id)
+  and (status, created_at).
+- Safeguards: month-to-date usage tracked in `meta` by every process; projection > 60% of a limit → economy 1
+  (non-high tiers half as often); month-to-date > 85% → economy 2 (feeds + 10-minute tier only); #system-status
+  notice on each mode change. Reads metered as rows returned (×3 safety for scans): ~17 k/run → ~74 M/month returned.
+- Alerts: individual alerts for P0 and P1 regardless of an entry-level label (configurable:
+  `alerts.individual_priorities`, `require_entry_signal_for`, `digest_interval_minutes`, `digest_max_lines`,
+  `late_alert_hours`, `expire_alert_hours` in config/scoring.yaml). All relevant and stretch jobs stay stored and exportable.
+
 
 ### Scheduling (measured, Dec 13–17)
 - GitHub Actions ran the 10-minute `poll` schedule only **10 times in ~4.3 days** (expected ~620). Gaps between scheduled runs:

@@ -48,6 +48,10 @@ Dead-man's switch: Healthchecks.io. See `docs/ARCHITECTURE.md`.
 - Write budget: source rows written on material change; heartbeat hourly for feeds, 6 h for ATS boards.
 
 ## Status (update every session)
+- 2026-12-17 (evening): Cloudflare Worker scheduler added (scheduler/cloudflare, user deploys with wrangler; PAT is a
+  Worker secret). DB writes cut from ~1,830 to ~284 rows/run (relevant-only hashing, 20 h ATS heartbeat). Budget
+  guard + economy modes (src/core/budget.ts). Alert policy configurable; P1 individual again by default.
+  After Cloudflare is verified for a day, consider making the native cron hourly (it already skips when a poll ran <8 min ago).
 - 2026-12-17: Production review. GitHub cron fired only ~10×/4 days (see docs/ROADMAP.md "Production review"); external
   trigger options await user approval. Added: hardware/semiconductor title filters, individual-vs-digest alert policy,
   72 h expiry, 24 h late-alert digesting, rescoring (`npm run rescore`, auto in poll via fingerprint), neutral scoring

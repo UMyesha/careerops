@@ -18,24 +18,32 @@ export function openDb(url = process.env.DATABASE_URL || "file:./data/careerops.
  * Note: Turso bills row READS as rows scanned, which can exceed rows returned for unindexed queries; treat `rows_returned`
  * as a lower bound and check the Turso dashboard after deployment.
  */
-export const dbStats = { statements: 0, rows_written: 0, rows_returned: 0 };
+export const dbStats = { statements: 0, rows_written: 0, rows_returned: 0, writes_by_table: {} as Record<string, number> };
+function tableOf(s: InStatement | string): string {
+  const sql = typeof s === "string" ? s : s.sql;
+  const m = sql.match(/^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|UPDATE|DELETE\s+FROM|REPLACE\s+INTO)\s+([a-z_]+)/i);
+  return m ? m[1].toLowerCase() : "other";
+}
+function count(s: InStatement | string, r: { rowsAffected: number; rows: unknown[] }): void {
+  dbStats.statements++;
+  dbStats.rows_written += r.rowsAffected;
+  dbStats.rows_returned += r.rows.length;
+  if (r.rowsAffected) {
+    const t = tableOf(s);
+    dbStats.writes_by_table[t] = (dbStats.writes_by_table[t] ?? 0) + r.rowsAffected;
+  }
+}
 function instrument(c: Client): Client {
   const exec = c.execute.bind(c) as (s: InStatement | string) => Promise<Awaited<ReturnType<Client["execute"]>>>;
   const batch = c.batch.bind(c);
   (c as { execute: unknown }).execute = async (s: InStatement | string) => {
     const r = await exec(s);
-    dbStats.statements++;
-    dbStats.rows_written += r.rowsAffected;
-    dbStats.rows_returned += r.rows.length;
+    count(s, r);
     return r;
   };
   (c as { batch: unknown }).batch = async (stmts: InStatement[], mode?: Parameters<Client["batch"]>[1]) => {
     const rs = await batch(stmts, mode);
-    for (const r of rs) {
-      dbStats.statements++;
-      dbStats.rows_written += r.rowsAffected;
-      dbStats.rows_returned += r.rows.length;
-    }
+    rs.forEach((r, i) => count(stmts[i], r));
     return rs;
   };
   return c;

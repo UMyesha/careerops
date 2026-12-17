@@ -202,4 +202,12 @@ export const MIGRATIONS: { id: number; name: string; sql: string[] }[] = [
       )`,
     ],
   },
+  {
+    id: 5,
+    name: "read_indexes",
+    sql: [
+      `CREATE INDEX IF NOT EXISTS notifications_job ON notifications(job_id)`,
+      `CREATE INDEX IF NOT EXISTS notifications_status_created ON notifications(status, created_at)`,
+    ],
+  },
 ];

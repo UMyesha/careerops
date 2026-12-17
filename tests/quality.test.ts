@@ -68,12 +68,18 @@ describe("delivery policy: individual alerts vs digests, stale expiry", () => {
   const cfg = testConfig();
   const base = assess(job(), { profile: cfg.profile.profile, scoring: cfg.scoring, classification: cfg.classification, now: NOW });
 
-  it("P0 and early-career P1 are individual; unsignalled P1, P2 and internships go to digests", () => {
+  it("default: P0 and P1 are individual whether or not the title says entry-level; P2 and internships go to digests", () => {
     expect(isIndividualAlert({ ...base, priority: "P0" }, cfg)).toBe(true);
     expect(isIndividualAlert({ ...base, priority: "P1", seniority: "entry" }, cfg)).toBe(true);
-    expect(isIndividualAlert({ ...base, priority: "P1", seniority: "unknown", experience: { required: true } }, cfg)).toBe(false);
+    expect(isIndividualAlert({ ...base, priority: "P1", seniority: "unknown", experience: { required: true } }, cfg)).toBe(true);
     expect(isIndividualAlert({ ...base, priority: "P2", seniority: "entry" }, cfg)).toBe(false);
     expect(isIndividualAlert({ ...base, priority: "P0", is_internship: true }, cfg)).toBe(false);
+  });
+
+  it("optional: require_entry_signal_for makes unlabelled P1 a digest item", () => {
+    const strict = { ...cfg, scoring: { ...cfg.scoring, alerts: { ...cfg.scoring.alerts, require_entry_signal_for: ["P1"] } } } as typeof cfg;
+    expect(isIndividualAlert({ ...base, priority: "P1", seniority: "unknown", experience: { required: true } }, strict)).toBe(false);
+    expect(isIndividualAlert({ ...base, priority: "P1", seniority: "entry" }, strict)).toBe(true);
   });
 
   it("digest lines are batched after the interval, each job delivered exactly once", async () => {

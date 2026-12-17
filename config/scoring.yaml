@@ -20,6 +20,19 @@ alerts:
   max_posted_age_days: 60           # don't alert listings the employer posted longer ago than this (still stored)
   max_alerts_per_run: 40            # flood guard; overflow is summarized in #system-status
   muted_channels: []                # e.g. [other-tech]
+  individual_priorities: [P0, P1]   # immediate individual alerts (#priority-jobs)
+  require_entry_signal_for: []      # e.g. [P1] to make P1 individual only when the title/text says entry-level/new grad
+  digest_interval_minutes: 60       # other alertable jobs (P2, internships) are batched per channel at this interval
+  digest_max_lines: 15              # jobs per digest message
+  late_alert_hours: 24              # individual alerts still undelivered after this (scheduler gap) move to the digest
+  expire_alert_hours: 72            # job alerts still undelivered after this are expired (remain browsable in exports)
+
+budget:                             # Turso free plan safeguards; usage is tracked per month in the meta table
+  monthly_write_limit: 10000000
+  monthly_read_limit: 500000000
+  read_scan_multiplier: 3           # rows returned x this = conservative estimate of rows scanned (billed)
+  soft_fraction: 0.6                # projected month usage above 60%: economy mode 1 (non-high tiers polled half as often)
+  hard_fraction: 0.85               # month-to-date usage above 85%: economy mode 2 (feeds + 10-minute tier only)
 
 baseline:
   first_run_recent_hours: 24        # on the very first run, only alert jobs posted (verified) within this window...

@@ -128,6 +128,14 @@ export const ScoringSchema = z.object({
     max_posted_age_days: z.number(),
     max_alerts_per_run: z.number(),
     muted_channels: z.array(z.string()).default([]),
+    /** Individual (immediate) alerts; every other alertable job goes into the per-channel digest, once. */
+    individual_priorities: z.array(z.enum(["P0", "P1", "P2", "P3"])).default(["P0", "P1"]),
+    /** Priorities that ALSO need an explicit early-career signal to be individual. Default none (many suitable roles are unlabelled). */
+    require_entry_signal_for: z.array(z.enum(["P0", "P1", "P2", "P3"])).default([]),
+    digest_interval_minutes: z.number().min(10).default(60),
+    digest_max_lines: z.number().min(1).max(25).default(15),
+    late_alert_hours: z.number().default(24),
+    expire_alert_hours: z.number().default(72),
   }),
   baseline: z.object({
     first_run_recent_hours: z.number(),
@@ -143,6 +151,19 @@ export const ScoringSchema = z.object({
     detail_fetch_limit_per_run: z.number(),
     max_fetches_per_run: z.number().default(1500),
   }),
+  /** Free-tier safeguards (Turso free plan: 10 M rows written, 500 M rows read per month). */
+  budget: z
+    .object({
+      monthly_write_limit: z.number().default(10_000_000),
+      monthly_read_limit: z.number().default(500_000_000),
+      /** Reads are metered as rows returned; Turso bills rows scanned. This multiplier adds a safety margin. */
+      read_scan_multiplier: z.number().default(3),
+      /** Projected month usage above this fraction: economy mode 1 (non-high tiers polled half as often). */
+      soft_fraction: z.number().default(0.6),
+      /** Month-to-date usage above this fraction: economy mode 2 (feeds + high tier only). */
+      hard_fraction: z.number().default(0.85),
+    })
+    .default({ monthly_write_limit: 10_000_000, monthly_read_limit: 500_000_000, read_scan_multiplier: 3, soft_fraction: 0.6, hard_fraction: 0.85 }),
   health: z.object({
     failures_before_broken: z.number(),
     watchdog_minutes: z.number(),
