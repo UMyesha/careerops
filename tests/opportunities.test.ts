@@ -111,3 +111,16 @@ describe("extraction regressions from live pages (2026-12-17)", () => {
     expect(t).not.toMatch(/b>|br>/);
   });
 });
+
+describe("Discord size limits", () => {
+  it("packs embeds so no message exceeds 6000 characters or 10 embeds", async () => {
+    const { packEmbeds, embedChars } = await import("../src/core/opportunities.js");
+    const embeds = Array.from({ length: 23 }, (_, i) => ({ title: `Section ${i}`, description: "x".repeat(2900), footer: { text: "f".repeat(150) } }));
+    const msgs = packEmbeds(embeds);
+    expect(msgs.flat().length).toBe(23);
+    for (const m of msgs) {
+      expect(m.length).toBeLessThanOrEqual(10);
+      expect(m.reduce((a, e) => a + embedChars(e), 0)).toBeLessThanOrEqual(6000);
+    }
+  });
+});

@@ -486,12 +486,36 @@ function eventLine(e: EventRow, note = ""): string {
   return `• ${link(e.name, e.url)} · ${day(e.starts_at)}${e.ends_at ? `→${day(e.ends_at)}` : ""} · ${md(e.format, 20)} · ${md(e.location, 50)}${note}`;
 }
 
+/** Discord limits: ≤ 10 embeds and ≤ 6000 characters across all embeds of one message. */
+const MSG_EMBED_CHARS = 5500;
+export function embedChars(e: Record<string, unknown>): number {
+  const footer = (e.footer as { text?: string } | undefined)?.text ?? "";
+  return String(e.title ?? "").length + String(e.description ?? "").length + footer.length;
+}
+export function packEmbeds(embeds: Record<string, unknown>[]): Record<string, unknown>[][] {
+  const out: Record<string, unknown>[][] = [];
+  let cur: Record<string, unknown>[] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const n = embedChars(e);
+    if (cur.length && (size + n > MSG_EMBED_CHARS || cur.length >= 10)) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push(e);
+    size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
 function chunk(title: string, lines: string[], color: number, footer: string): Record<string, unknown>[] {
   const embeds: Record<string, unknown>[] = [];
   let cur: string[] = [];
   let len = 0;
   for (const l of lines) {
-    if (len + l.length + 1 > 3800 && cur.length) {
+    if (len + l.length + 1 > 3000 && cur.length) {
       embeds.push({ title, description: cur.join("\n"), color });
       cur = [];
       len = 0;
@@ -572,8 +596,9 @@ export async function runOpportunitiesIfDue(db: Db, opts: { now?: Date; force?: 
   if (mlh.added.length) sections.push(...chunk(`🛠️ New hackathons — NY/NJ/CT/PA or online (${mlh.added.length})`, mlh.added.slice(0, max).map((e) => eventLine(e)), 0xef6c00, cfg.events.mlh?.note || footer));
   const header = `**CareerOps opportunities — ${slot.replace("T", " ")} ET**`;
   if (sections.length) {
-    for (let i = 0; i < sections.length; i += 8) {
-      await enqueue(db, { dedupeKey: `opps:${slot}:${i / 8}`, channel: cfg.channel, payload: { username: "CareerOps", allowed_mentions: { parse: [] }, content: i === 0 ? header : undefined, embeds: sections.slice(i, i + 8) } });
+    const messages = packEmbeds(sections);
+    for (let i = 0; i < messages.length; i++) {
+      await enqueue(db, { dedupeKey: `opps:${slot}:${i}`, channel: cfg.channel, payload: { username: "CareerOps", allowed_mentions: { parse: [] }, content: i === 0 ? header : undefined, embeds: messages[i] } });
       res.messages++;
     }
   } else {
