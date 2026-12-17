@@ -10,7 +10,7 @@ import { log } from "./log.js";
  * Bump when deterministic rules change in code (roles, eligibility, scoring logic), so stored jobs are re-assessed
  * on the next poll even though no config file changed.
  */
-export const ASSESS_RULES_VERSION = "2026-12-17.1";
+export const ASSESS_RULES_VERSION = "2026-12-17.2";
 
 /** Fingerprint of everything that influences an assessment. */
 export function assessFingerprint(cfg: AppConfig): string {

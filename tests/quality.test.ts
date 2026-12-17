@@ -15,6 +15,7 @@ describe("role filter — production false positives (2026-12-17 review)", () =>
     "New Grad 2027: Design Verification Engineer",
     "3D Heterogeneous Integration Engineer (2026 New College Graduate)",
     "Fluid Systems Engineer",
+    "Winter/Spring 2027 Optical Engineering Fellow",
     "Associate Project Developer, Northeast",
     "Associate Test Engineer",
     "New College Grad - Product Applications Engineer",

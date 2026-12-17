@@ -38,7 +38,7 @@ const NON_ENGINEERING = [
   // semiconductor / hardware / energy titles seen in production alerts (2026-12-17 review). A title that also says
   // "software" is still kept by roleTier (e.g. "Software Engineer, ASIC Tools").
   /\basic\b/, /\bpcb\b/, /\bfpga\b/, /\bdesign verification\b/, /\bphysical design\b/, /\bheterogeneous integration\b/, /\banalog\b/,
-  /\bmixed[- ]signal\b/, /\brf engineer\b/, /\bantenna\b/, /\bphotonics?\b/, /\boptical engineer\b/, /\byield\b/, /\bpackaging engineer\b/,
+  /\bmixed[- ]signal\b/, /\brf engineer\b/, /\bantenna\b/, /\bphotonics?\b/, /\boptical engineer(ing)?\b/, /\byield\b/, /\bpackaging engineer\b/,
   /\bprocess integration\b/, /\bproduct applications engineer\b/, /\bfluid\b/, /\bnuclear\b/, /\bpropulsion\b/, /\bproject developer\b/,
 ];
 
