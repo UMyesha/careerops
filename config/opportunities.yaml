@@ -1,0 +1,56 @@
+# Alternative opportunity discovery (twice daily, 8 AM and 6 PM America/New_York). Deterministic, official sources only.
+# Every page below was checked live on 2026-12-17/18: HTTP 200, readable without JavaScript, allowed by robots.txt.
+# Facts shown in Discord (status, deadline, dates, eligibility, pay) are EXTRACTED from the official page text and
+# labelled as such; nothing is inferred. A field the page does not state is shown as "not stated on page".
+
+schedule_et: ["08:00", "18:00"]
+send_window_hours: 6        # a slot delayed by the scheduler is still sent (once) within this window; otherwise skipped
+channel: opportunities      # falls back to #deadlines, then #priority-jobs, if no "opportunities" webhook is configured
+deadline_channel: deadlines
+deadline_reminder_days: [14, 7, 2]
+event_reminder_days: [7, 1]
+max_items_per_section: 12
+
+# Job postings already ingested from official ATS boards and feeds are classified into these types
+# (title rules in src/core/opportunities.ts); ineligible / non-US / senior postings are left out.
+posting_types: [apprenticeship, fellowship, residency, internship, research, codepath]
+
+events:
+  mlh:
+    enabled: true
+    url: https://www.mlh.com/seasons/2027/events     # structured JSON embedded in the official page
+    # In-person events are kept only in these states/countries; digital events are always kept.
+    in_person_states: [NY, New York, NJ, New Jersey, CT, Connecticut, PA, Pennsylvania]
+    note: "Many MLH member hackathons are limited to current students; check the event's own eligibility rules."
+
+programs:
+  # ---- open source ----
+  - { id: gsoc, name: "Google Summer of Code", type: open_source, url: "https://summerofcode.withgoogle.com/" }
+  - { id: outreachy, name: "Outreachy internships", type: open_source, url: "https://www.outreachy.org/apply/" }
+  - { id: lfx-mentorship, name: "LFX Mentorship (Linux Foundation)", type: open_source, url: "https://docs.linuxfoundation.org/lfx/mentorship" }
+  - { id: hyperledger-mentorship, name: "LF Decentralized Trust mentorship", type: open_source, url: "https://lf-hyperledger.atlassian.net/wiki/spaces/INTERN" }
+  # ---- fellowships ----
+  - { id: mlh-fellowship, name: "MLH Fellowship", type: fellowship, url: "https://fellowship.mlh.com/" }
+  - { id: pursuit, name: "Pursuit Fellowship (NYC)", type: fellowship, url: "https://www.pursuit.org/" }
+  - { id: cuny-tech-prep, name: "CUNY Tech Prep", type: fellowship, url: "https://cunytechprep.org/" }
+  - { id: us-digital-corps, name: "U.S. Digital Corps", type: fellowship, url: "https://digitalcorps.gsa.gov/" }
+  # ---- apprenticeships ----
+  - { id: linkedin-reach, name: "LinkedIn REACH apprenticeship", type: apprenticeship, url: "https://careers.linkedin.com/reach" }
+  - { id: microsoft-leap, name: "Microsoft Leap", type: apprenticeship, url: "https://leap.microsoft.com/en-US/" }
+  # ---- residencies ----
+  - { id: recurse, name: "Recurse Center retreat", type: residency, url: "https://www.recurse.com/apply" }
+  # ---- CodePath (Tech Fellow roles are posted on CodePath's official Greenhouse board) ----
+  - { id: codepath-careers, name: "CodePath careers", type: codepath, url: "https://www.codepath.org/careers" }
+  - { id: codepath-board, name: "CodePath job board (Greenhouse)", type: codepath, ats: { kind: greenhouse, token: codepath }, title_pattern: "fellow|teaching|\\bta\\b|mentor|instructor|tutor|corps" }
+  # ---- career fairs / hiring events ----
+  - { id: ghc, name: "Grace Hopper Celebration (career fair)", type: event, url: "https://ghc.anitab.org/" }
+  - { id: tapia, name: "CMD-IT Tapia Conference (career fair)", type: event, url: "https://tapiaconference.cmd-it.org/" }
+
+# Not monitored automatically (page blocked, JavaScript-only, moved, or no permitted access). Listed in docs/MANUAL_COVERAGE.md.
+manual:
+  - { name: "NIH IRTA postbaccalaureate program", url: "https://www.training.nih.gov/research-training/pb/irta/", reason: "HTTP 403 to automated requests" }
+  - { name: "Google apprenticeships", url: "https://grow.google/", reason: "former apprenticeship page redirects to a generic page" }
+  - { name: "IBM apprenticeships", url: "https://www.ibm.com/careers", reason: "page redirects; disallowed by robots.txt" }
+  - { name: "Devpost hackathons", url: "https://devpost.com/hackathons", reason: "no permitted public API; use Devpost's own email alerts" }
+  - { name: "CUNY / campus career fairs (Handshake)", url: "https://joinhandshake.com/", reason: "login required" }
+  - { name: "Tech:NYC events", url: "https://www.technyc.org/", reason: "events page not found at check time" }

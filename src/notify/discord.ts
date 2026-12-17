@@ -29,8 +29,12 @@ export function parseWebhooks(json: string | undefined): WebhookMap {
   }
 }
 
+/** Channels without their own webhook fall back along this chain, then to #priority-jobs. */
+const CHANNEL_FALLBACK: Record<string, string[]> = { opportunities: ["deadlines"], internships: [] };
+
 export function resolveChannel(channel: string, hooks: WebhookMap): string | undefined {
-  return hooks[channel] ?? hooks["priority-jobs"] ?? Object.values(hooks)[0];
+  for (const c of [channel, ...(CHANNEL_FALLBACK[channel] ?? [])]) if (hooks[c]) return hooks[c];
+  return hooks["priority-jobs"] ?? Object.values(hooks)[0];
 }
 
 export interface Sender {
@@ -128,19 +132,77 @@ export async function deliverOutbox(db: Db, hooks: WebhookMap, sender: Sender, o
   return stats;
 }
 
-export async function enqueue(db: Db, n: { dedupeKey: string; jobId?: string; channel: string; payload: unknown; suppressed?: boolean }): Promise<boolean> {
+export async function enqueue(db: Db, n: { dedupeKey: string; jobId?: string; channel: string; payload: unknown; suppressed?: boolean; status?: "pending" | "digest" }): Promise<boolean> {
   const r = await db.execute({
     sql: `INSERT OR IGNORE INTO notifications (dedupe_key, job_id, channel, payload, status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-    args: [n.dedupeKey, n.jobId ?? null, n.channel, JSON.stringify(n.payload), n.suppressed ? "suppressed" : "pending", new Date().toISOString()],
+    args: [n.dedupeKey, n.jobId ?? null, n.channel, JSON.stringify(n.payload), n.suppressed ? "suppressed" : n.status ?? "pending", new Date().toISOString()],
   });
   return r.rowsAffected > 0;
+}
+
+export const ALERT_TTL_HOURS = 72;
+export const DIGEST_EVERY_MIN = 60;
+const DIGEST_MAX_LINES = 15;
+
+/**
+ * Stale-alert expiry: job alerts still undelivered after ALERT_TTL_HOURS (e.g. after a scheduler outage) are marked
+ * 'expired' instead of being flushed late. Returns the number expired (reported in #system-status by the caller).
+ */
+export async function expireStale(db: Db, now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - ALERT_TTL_HOURS * 3600_000).toISOString();
+  const r = await db.execute({
+    sql: `UPDATE notifications SET status = 'expired' WHERE job_id IS NOT NULL AND status IN ('pending','failed','digest') AND created_at < ?`,
+    args: [before],
+  });
+  return r.rowsAffected;
+}
+
+/**
+ * Converts queued digest lines into one message per channel (chunks of DIGEST_MAX_LINES) once the oldest line has waited
+ * DIGEST_EVERY_MIN minutes. Member rows become 'digested' (each job is still notified exactly once, inside the digest).
+ */
+export async function buildDigests(db: Db, now = new Date(), force = false): Promise<number> {
+  const rows = (await db.execute(`SELECT id, channel, payload, created_at FROM notifications WHERE status = 'digest' ORDER BY channel, id`)).rows;
+  const byChannel = new Map<string, { id: number; line: string; created: string }[]>();
+  for (const r of rows) {
+    const line = (JSON.parse(String(r.payload)) as { digest?: string }).digest;
+    if (!line) continue;
+    const list = byChannel.get(String(r.channel)) ?? [];
+    list.push({ id: Number(r.id), line, created: String(r.created_at) });
+    byChannel.set(String(r.channel), list);
+  }
+  let made = 0;
+  for (const [channel, list] of byChannel) {
+    const oldest = Math.min(...list.map((x) => new Date(x.created).getTime()));
+    if (!force && now.getTime() - oldest < DIGEST_EVERY_MIN * 60_000) continue;
+    for (let i = 0; i < list.length; i += DIGEST_MAX_LINES) {
+      const part = list.slice(i, i + DIGEST_MAX_LINES);
+      const key = `digest:${channel}:${part[0].id}`;
+      const payload = {
+        username: "CareerOps",
+        allowed_mentions: { parse: [] },
+        embeds: [{ title: `🗂️ ${part.length} more match${part.length === 1 ? "" : "es"} — #${channel}`, description: part.map((x) => x.line).join("\n").slice(0, 4000), color: 0x546e7a,
+          footer: { text: "Lower-priority or no explicit entry-level signal. Details: npm run show -- <id> · /careerops-analyze <id>" } }],
+      };
+      await db.batch([
+        { sql: `INSERT OR IGNORE INTO notifications (dedupe_key, job_id, channel, payload, status, created_at) VALUES (?, NULL, ?, ?, 'pending', ?)`, args: [key, channel, JSON.stringify(payload), now.toISOString()] },
+        { sql: `UPDATE notifications SET status = 'digested', sent_at = ? WHERE id IN (${part.map(() => "?").join(",")})`, args: [now.toISOString(), ...part.map((x) => x.id)] },
+        { sql: `UPDATE jobs SET notified_at = COALESCE(notified_at, ?) WHERE id IN (SELECT job_id FROM notifications WHERE id IN (${part.map(() => "?").join(",")}))`, args: [now.toISOString(), ...part.map((x) => x.id)] },
+      ], "write");
+      made++;
+    }
+  }
+  return made;
 }
 
 export async function pingHealthcheck(url: string | undefined, suffix: "" | "/start" | "/fail", body?: string): Promise<void> {
   if (!url || !/^https:\/\/(hc-ping\.com|healthchecks\.io)\//.test(url)) return;
   try {
-    await fetch(url + suffix, { method: "POST", body: body?.slice(0, 10_000), signal: AbortSignal.timeout(10_000) });
-  } catch {
-    /* never fail the run because the monitor is unreachable */
+    const r = await fetch(url + suffix, { method: "POST", body: body?.slice(0, 10_000), signal: AbortSignal.timeout(10_000) });
+    // Status only (the ping URL is a secret and is never logged).
+    console.log(JSON.stringify({ event: "healthcheck_ping", kind: suffix || "/success", status: r.status }));
+  } catch (e) {
+    // Never fail the run because the monitor is unreachable.
+    console.log(JSON.stringify({ event: "healthcheck_ping", kind: suffix || "/success", status: "error", error: String((e as Error)?.name ?? "Error") }));
   }
 }

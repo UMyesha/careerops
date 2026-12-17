@@ -182,4 +182,24 @@ export const MIGRATIONS: { id: number; name: string; sql: string[] }[] = [
       `ALTER TABLE runs ADD COLUMN db_writes_est INTEGER`,
     ],
   },
+  {
+    id: 4,
+    name: "opportunities",
+    sql: [
+      `CREATE TABLE IF NOT EXISTS programs (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, url TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'unknown',   -- open|upcoming|closed|unknown|unreachable (extracted from the official page)
+        deadline TEXT, facts TEXT, facts_hash TEXT,
+        last_checked_at TEXT, last_ok_at TEXT, last_changed_at TEXT, last_error TEXT, consecutive_failures INTEGER NOT NULL DEFAULT 0
+      )`,
+      `CREATE TABLE IF NOT EXISTS opp_postings (
+        id TEXT PRIMARY KEY, program_id TEXT NOT NULL, title TEXT NOT NULL, location TEXT, url TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open', first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL
+      )`,
+      `CREATE TABLE IF NOT EXISTS opp_events (
+        id TEXT PRIMARY KEY, source TEXT NOT NULL, name TEXT NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT,
+        location TEXT, format TEXT, url TEXT NOT NULL, first_seen_at TEXT NOT NULL, last_seen_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];

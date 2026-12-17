@@ -83,7 +83,8 @@ export function buildJobAlert(job: JobForAlert, kind: "new" | "reopened" | "retr
   if (a.reasons.length) fields.push({ name: "Why it fits", value: safeText(a.reasons.slice(0, 5).map((r) => `• ${r}`).join("\n"), 1024) });
   const gaps = [...a.skills_missing_required.slice(0, 6).map((s) => `${s} (listed in requirements)`), ...a.skills_missing_preferred.slice(0, 4).map((s) => `${s} (preferred)`)];
   fields.push({ name: "Matching skills (verified only)", value: safeText(a.skills_matched.length ? a.skills_matched.join(", ") : "None matched (or no verified skills in profile yet)", 600) });
-  fields.push({ name: "Basic skill gaps (vs verified skills)", value: safeText(gaps.length ? gaps.join(", ") : a.job_skills.length ? "None detected" : "No technologies detected in available text", 1024) });
+  if (a.skills_unconfirmed?.length) fields.push({ name: "Job technologies not yet in your profile (unknown, not gaps)", value: safeText(a.skills_unconfirmed.slice(0, 10).join(", "), 1024) });
+  else fields.push({ name: "Basic skill gaps (vs verified skills)", value: safeText(gaps.length ? gaps.join(", ") : a.job_skills.length ? "None detected" : "No technologies detected in available text", 1024) });
   if (a.relevant_projects.length) fields.push({ name: "Projects to highlight", value: safeText(a.relevant_projects.map((p) => `• ${p.name} — ${p.why}`).join("\n"), 1024) });
   if (a.project_suggestions.length) fields.push({ name: "Project improvement (later)", value: safeText(a.project_suggestions[0], 400) });
   if (job.deadline) fields.push({ name: "Deadline", value: `<t:${Math.floor(new Date(job.deadline).getTime() / 1000)}:D>`, inline: true });

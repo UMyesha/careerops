@@ -35,6 +35,7 @@ preferences:
 skills:
   verified: []        # e.g. [python, typescript, sql]
   learning: []
+  complete: false     # set true only when "verified" is your complete list; until then unlisted skills are unknown (no score penalty)
 
 projects:
   - name: "Example Project"

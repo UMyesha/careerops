@@ -28,3 +28,10 @@ boards, but the display name may be imperfect.
 
 ## Permission requests (optional, user-sent)
 Draft text for asking Simplify/Agnikulu maintainers is in `docs/ROADMAP.md`. CareerOps never posts on your behalf.
+
+## Alternative-opportunity sources (twice daily)
+| Source | Access | Notes |
+|---|---|---|
+| Official program pages in `config/opportunities.yaml` | Plain HTTP GET, twice daily, robots.txt checked each run | Only extracted facts (status, deadline, dates, eligibility, pay mentions) are stored privately; no page content is republished. |
+| CodePath Greenhouse board | Official public Job Board API | Titles matching fellow/teaching/TA/mentor/instructor/tutor/corps; senior titles skipped. |
+| MLH 2027 season events | Official events page (structured data embedded in the page), twice daily | Name, dates, location, format, official site link. |

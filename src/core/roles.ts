@@ -19,6 +19,9 @@ const ALTERNATIVE = [
   /\bintegration(s)? engineer\b/, /\btechnical solutions engineer\b/, /\bsolutions engineer\b/, /\bdevops\b/, /\bclinical (software|informatics)\b/,
   /\bhealthcare integration\b/, /\b(technical )?implementation engineer\b/, /\binterface (analyst|engineer)\b/, /\bsupport engineer\b/, /\bcustomer engineer\b/,
   /\btechnology analyst\b/, /\btechnology development program\b/, /\bengineering resident\b/, /\bresidency\b/,
+  // research assistants and fellows count only in a computing context (a bare "Research Assistant" may be lab/clinical work)
+  /\b(ai|ml|machine learning|computer science|computing|computational|software|data|tech|technology|engineering|nlp|robotics)\b.*\b(research assistant|fellow(ship)?)\b/,
+  /\b(research assistant|fellow(ship)?)\b.*\b(ai|ml|machine learning|computer science|computing|computational|software|data|engineering|nlp|robotics)\b/,
   /\b(software|developer|engineering|technology|it|data|cyber|cloud)\b.*\bapprentice|\bapprentice.*\b(software|developer|engineer|technology|it|data|cyber|cloud)\b/,
 ];
 // Clearly non-engineering titles that may contain "developer"/"engineer"-ish words.
@@ -32,7 +35,16 @@ const NON_ENGINEERING = [
   /\bplumb/, /\bhvac\b/, /\bchillers?\b/, /\bmaintenance\b/, /\belectrician\b/, /\bwelder\b/, /\bmachinist\b/, /\bcnc\b/, /\binstaller\b/,
   /\btechnician\b/, /\bnurse\b/, /\bchemotherapy\b/, /\bpharmac/, /\bmechanical\b/, /\bthermal\b/, /\bsignal integrity\b/, /\bpower (validation|electronics)\b/,
   /\behs\b/, /\bhardware systems engineer\b/, /\bdepartment administrator\b/, /\bproduct developer\b/, /\bfacilities engineer\b/,
+  // semiconductor / hardware / energy titles seen in production alerts (2026-12-17 review). A title that also says
+  // "software" is still kept by roleTier (e.g. "Software Engineer, ASIC Tools").
+  /\basic\b/, /\bpcb\b/, /\bfpga\b/, /\bdesign verification\b/, /\bphysical design\b/, /\bheterogeneous integration\b/, /\banalog\b/,
+  /\bmixed[- ]signal\b/, /\brf engineer\b/, /\bantenna\b/, /\bphotonics?\b/, /\boptical engineer\b/, /\byield\b/, /\bpackaging engineer\b/,
+  /\bprocess integration\b/, /\bproduct applications engineer\b/, /\bfluid\b/, /\bnuclear\b/, /\bpropulsion\b/, /\bproject developer\b/,
 ];
+
+/** Hardware test titles; software/QA/automation test roles are kept (they match QA experience). */
+const HARDWARE_TEST = /\btest engineer\b/;
+const SOFTWARE_TEST_CONTEXT = /\b(software|qa|quality assurance|sdet|automation|automated|web|mobile|api|game)\b/;
 
 // Non-engineering even when the title mentions software (e.g. "Department Administrator, Software Engineering").
 const HARD_NON_ENGINEERING = /\b(department administrator|administrative assistant|executive assistant|office manager|plumb\w*|nurse|chemotherapy|hvac|welder|electrician|recruit\w*|talent acquisition)\b/;
@@ -48,6 +60,7 @@ export function roleTier(title: string): RoleTier {
   const t = title.toLowerCase();
   if (HARD_NON_ENGINEERING.test(t)) return "irrelevant";
   if (NON_ENGINEERING.some((r) => r.test(t)) && !/\bsoftware\b/.test(t)) return "irrelevant";
+  if (HARDWARE_TEST.test(t) && !SOFTWARE_TEST_CONTEXT.test(t)) return "irrelevant";
   if (SPECIALIZED.some((r) => r.test(t))) return "specialized";
   if (ALTERNATIVE.some((r) => r.test(t))) return "alternative";
   if (CORE.some((r) => r.test(t))) return "core";

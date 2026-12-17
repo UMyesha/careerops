@@ -56,7 +56,9 @@ export function assess(job: NormalizedJob & { id?: string }, ctx: AssessContext)
   else expScore = 0.05;
   if (sen === "entry" && expScore < 1) expScore = Math.min(1, expScore + 0.15);
 
-  const skillScore = sk.job_skills.length === 0 ? 0.5 : ctx.profile.skills.verified.length === 0 ? 0.5 : Math.min(1, sk.matched.length / Math.max(3, Math.min(8, sk.job_skills.length)));
+  const matchRatio = sk.job_skills.length === 0 ? 0.5 : Math.min(1, sk.matched.length / Math.max(3, Math.min(8, sk.job_skills.length)));
+  // Incomplete profile: unlisted skills are unknown, so skills can only raise the score above neutral, never lower it.
+  const skillScore = ctx.profile.skills.complete ? matchRatio : Math.max(0.5, matchRatio);
   const posted = job.employer_posted_at ? new Date(job.employer_posted_at) : undefined;
   const ageDays = posted ? (now.getTime() - posted.getTime()) / 864e5 : undefined;
   const fresh = ageDays === undefined ? 0.5 : ageDays <= 1 ? 1 : ageDays <= 3 ? 0.8 : ageDays <= 7 ? 0.6 : ageDays <= 30 ? 0.3 : 0.1;
@@ -112,7 +114,7 @@ export function assess(job: NormalizedJob & { id?: string }, ctx: AssessContext)
   if (/healthtech/.test(tags.join(" ")) && ctx.profile.candidate.experience.other_roles.some((r) => /health/i.test(r.domain))) reasons.push("Healthcare domain background is relevant");
   if (category === "fintech" && ctx.profile.candidate.education.some((e) => /finance/i.test(e.field))) reasons.push("Finance degree is relevant");
   for (const e of elig.evidence) if (e.effect === "fail" || e.effect === "unknown" || e.effect === "stretch") concerns.push(e.detail);
-  if (ctx.profile.skills.verified.length === 0) concerns.push("Skill match limited: no verified skills in profile yet");
+  if (!ctx.profile.skills.complete) concerns.push("Skill fit not fully assessed: profile skills list is incomplete (unlisted skills treated as unknown, no penalty)");
 
   return {
     category,
@@ -125,8 +127,9 @@ export function assess(job: NormalizedJob & { id?: string }, ctx: AssessContext)
     evidence: elig.evidence,
     location_class: locClass,
     skills_matched: sk.matched,
-    skills_missing_required: sk.missing_required,
-    skills_missing_preferred: sk.missing_preferred,
+    skills_missing_required: ctx.profile.skills.complete ? sk.missing_required : [],
+    skills_missing_preferred: ctx.profile.skills.complete ? sk.missing_preferred : [],
+    skills_unconfirmed: ctx.profile.skills.complete ? [] : [...new Set([...sk.missing_required, ...sk.missing_preferred])],
     job_skills: sk.job_skills,
     relevant_projects: sk.relevant_projects,
     project_suggestions: sk.suggestions,

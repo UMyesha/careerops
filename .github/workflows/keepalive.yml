@@ -20,6 +20,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          for wf in poll.yml discover.yml; do
+          for wf in poll.yml discover.yml opportunities.yml; do
             gh api -X PUT "repos/$REPO/actions/workflows/$wf/enable" && echo "enabled $wf"
           done

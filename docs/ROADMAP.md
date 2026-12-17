@@ -1,5 +1,51 @@
 # Roadmap & measured status
 
+## Production review — 2026-12-17
+
+### Scheduling (measured, Dec 13–17)
+- GitHub Actions ran the 10-minute `poll` schedule only **10 times in ~4.3 days** (expected ~620). Gaps between scheduled runs:
+  median ~15 h, minimum ~4 h, maximum ~20 h. Every run succeeded (≈7–8 min each, because nearly all sources were due).
+- No overlapping runs (concurrency group `poll`). The workflow itself is healthy; GitHub simply does not start most
+  scheduled runs for this repository. **GitHub cron alone cannot approach the 10-minute target.**
+- Healthchecks.io: pings were sent but their result was not logged. Each run now logs `healthcheck_ping` with the HTTP
+  status only. With 15-hour gaps the check (10 min period, 30 min grace) is expected to be "down" most of the time.
+- Free alternatives (all $0; each needs the user's approval because a token with `actions:write` on this one repository
+  would be stored outside GitHub):
+  1. **Cloudflare Workers Cron Trigger** (user's own Cloudflare account; free plan includes cron triggers) calling
+     `POST /repos/UMyesha/careerops/actions/workflows/poll.yml/dispatches` every 10 min with a fine-grained PAT
+     (single repo, Actions: read & write only), stored as an encrypted Worker secret. Recommended.
+  2. **cron-job.org** (free, 1-minute granularity) making the same request; the PAT is stored by that third party.
+  3. **Windows Task Scheduler on this PC** running `npm run poll` locally every 10 min: no third party and no token
+     outside the machine, but only works while the PC is on and awake (GitHub cron remains as a fallback).
+- Mitigations already in place: stale-alert expiry (72 h), late alerts folded into digests (24 h), slot catch-up for the
+  twice-daily digest, and every poll sends a due opportunity slot.
+
+### Notification quality (334 alerts sent, 1,283 queued at review time)
+- False positives found and fixed (regression tests in `tests/quality.test.ts`): ASIC / PCB / FPGA / design
+  verification / heterogeneous integration / analog / RF / photonics / fluid systems / nuclear / propulsion titles,
+  hardware "Test Engineer", "Project Developer". Software/QA/automation test roles and "Software … ASIC Tools" are kept.
+- Volume: 268 of 334 sent alerts were P1 `other_tech`, half with no explicit early-career signal. New policy: individual
+  alerts only for P0 and for P1 with an entry-level signal; all other qualifying jobs go to an hourly per-category
+  digest (still one notification per job). Queue cleanup on Dec 17: 292 expired (>72 h), 697 to digests, 63 no longer
+  qualifying, 542 individual pending.
+- Re-scoring (`npm run rescore`, automatic in `poll` when profile/config/rules change): 23,671 open jobs in 212 s;
+  659 demoted, 29 promoted; upgrade alerts only for never-notified recent jobs (de-duplicated).
+- Incomplete profile: unlisted skills are treated as unknown, never as gaps; the skills score never drops below neutral
+  until `skills.complete: true` is set in the private profile.
+
+### Database (Turso free tier: 10 M writes / 500 M reads per month)
+- Measured: ~4–10 k rows written per scheduled run. At the actual cadence this is <0.1 M/month; at a true 10-minute
+  cadence the earlier estimate (≤2.7 M writes/month) still applies. A full rescore writes ~24 k rows (only after changes).
+
+### Alternative opportunities (Phase 4, implemented 2026-12-17)
+- `config/opportunities.yaml`: 14 official program pages (checked live: HTTP 200, readable, allowed by robots.txt),
+  CodePath's official Greenhouse board, and MLH's official event list (NY/NJ/CT/PA in person, or online).
+- Job postings already ingested from official ATS boards are classified as apprenticeship / fellowship / residency /
+  internship / research / CodePath (ineligible, non-US and senior postings excluded).
+- Digest at 8 AM and 6 PM ET to `#opportunities` (falls back to `#deadlines`); deadline reminders at 14/7/2 days and
+  event reminders at 7/1 days to `#deadlines`. Facts are quoted from the official page; missing facts say so.
+- Optional Claude research: `/careerops-opportunities` (on demand only; report saved locally).
+
 ## Phase 1 — MVP (code complete 2026-12-09; deployment pending account setup)
 Measured locally on 2026-12-09 against live sources (dry run, local SQLite; Turso adds network latency — see risks):
 

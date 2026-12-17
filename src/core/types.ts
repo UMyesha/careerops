@@ -85,6 +85,8 @@ export interface Assessment {
   skills_matched: string[];
   skills_missing_required: string[];
   skills_missing_preferred: string[];
+  /** Job technologies not in an incomplete profile: unknown, not gaps. Optional for rows assessed before 2026-12-17. */
+  skills_unconfirmed?: string[];
   job_skills: string[];
   relevant_projects: { name: string; why: string }[];
   project_suggestions: string[];

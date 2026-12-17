@@ -1,8 +1,11 @@
 import { loadAll } from "../config/load.js";
 import { openDb, migrate, dbStats } from "../db/client.js";
-import { runPoll, SOURCE_ATTRIBUTION } from "../core/pipeline.js";
-import { deliverOutbox, discordSender, dryRunSender, parseWebhooks, pingHealthcheck } from "../notify/discord.js";
+import { demoteLateAlerts, runPoll, SOURCE_ATTRIBUTION } from "../core/pipeline.js";
+import { buildDigests, deliverOutbox, discordSender, dryRunSender, enqueue, expireStale, parseWebhooks, pingHealthcheck, ALERT_TTL_HOURS } from "../notify/discord.js";
+import { buildStatusMessage } from "../notify/format.js";
 import { log } from "../core/log.js";
+import { rescoreIfChanged } from "../core/rescore.js";
+import { runOpportunitiesIfDue } from "../core/opportunities.js";
 import { httpStats } from "../core/http.js";
 import { flags, loadDotenv } from "./args.js";
 
@@ -34,6 +37,15 @@ async function main() {
       onlySources: typeof f.only === "string" ? f.only.split(",") : undefined,
       noDeadline: !!f["no-deadline"] && process.env.GITHUB_ACTIONS !== "true",
     });
+    // Profile/config/rule changes: re-assess stored open jobs once (no duplicate alerts; see rescore.ts).
+    const rescored = f["no-rescore"] ? undefined : await rescoreIfChanged(db, cfg);
+    // Twice-daily alternative-opportunity digest (8 AM / 6 PM ET): runs here if its slot is due and unclaimed.
+    const opps = f["no-opportunities"] ? undefined : await runOpportunitiesIfDue(db).catch((e) => (log.warn("opportunities_failed", { error: String((e as Error)?.name ?? "Error") }), undefined));
+    const expired = await expireStale(db);
+    if (expired > 0)
+      await enqueue(db, { dedupeKey: `status:expired:${summary.runId}`, channel: "system-status", payload: buildStatusMessage("⏳ Stale alerts expired", [`${expired} alert(s) were not delivered within ${ALERT_TTL_HOURS} h (scheduler gap) and were expired instead of sent late.`, "They remain browsable: npm run export."]) });
+    const late = await demoteLateAlerts(db, cfg);
+    const digests = await buildDigests(db);
     const hooks = parseWebhooks(process.env.DISCORD_WEBHOOKS_JSON);
     const delivery = await deliverOutbox(db, hooks, dryRun ? dryRunSender : discordSender, { limit: cfg.scoring.alerts.max_alerts_per_run, dryRun });
     const http = Object.values(httpStats).reduce((a, h) => ({ requests: a.requests + h.requests, bytes: a.bytes + h.bytes, throttled: a.throttled + h.throttled }), { requests: 0, bytes: 0, throttled: 0 });
@@ -62,6 +74,12 @@ async function main() {
       dups_potential: summary.dups_potential,
       alerts_enqueued: summary.alerts_enqueued,
       baseline_suppressed: summary.baseline_suppressed,
+      rescored_changed: rescored?.changed ?? 0,
+      rescore_upgrade_alerts: rescored?.upgrade_alerts ?? 0,
+      opportunities_slot_ran: opps?.ran ?? false,
+      expired_alerts: expired,
+      late_to_digest: late,
+      digests_built: digests,
       delivered: delivery.sent,
       delivery_failed: delivery.failed,
       awaiting_webhook: delivery.skipped_no_webhook,

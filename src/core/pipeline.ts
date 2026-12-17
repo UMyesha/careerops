@@ -10,7 +10,7 @@ import { findMatch, RunIndex } from "./dedupe.js";
 import { hash32, normCompany, normTitle, sha256, shortHash } from "./text.js";
 import type { AdapterResult, Assessment, NormalizedJob } from "./types.js";
 import { canonicalUrl, isAggregatorRedirect, parseAtsUrl } from "./url.js";
-import { buildJobAlert, buildStatusMessage, type JobForAlert } from "../notify/format.js";
+import { buildJobAlert, buildStatusMessage, safeText, type JobForAlert } from "../notify/format.js";
 import { enqueue } from "../notify/discord.js";
 import { log } from "./log.js";
 
@@ -653,14 +653,40 @@ export async function loadJobForAlert(db: Db, jobId: string): Promise<JobForAler
 /** Filled by the CLI from sources.yaml so alerts carry required attribution. */
 export const SOURCE_ATTRIBUTION = new Map<string, string>();
 
-async function enqueueJobAlert(db: Db, cfg: AppConfig, jobId: string, kind: "new" | "reopened"): Promise<boolean> {
+export async function enqueueJobAlert(db: Db, cfg: AppConfig, jobId: string, kind: "new" | "reopened"): Promise<boolean> {
   const job = await loadJobForAlert(db, jobId);
   if (!job) return false;
   const a = job.assessment;
   const al = cfg.scoring.alerts;
-  let channel = al.priority_channel_for.includes(a.priority as never) ? "priority-jobs" : a.is_internship ? "internships" : CHANNEL[a.category] ?? "other-tech";
+  const individual = isIndividualAlert(a, cfg);
+  const channel = individual ? "priority-jobs" : CHANNEL[a.category] ?? "other-tech";
   const muted = al.muted_channels.includes(channel);
-  return enqueue(db, { dedupeKey: `job:${jobId}:${kind}${kind === "reopened" ? ":" + new Date().toISOString().slice(0, 10) : ""}`, jobId, channel, payload: buildJobAlert(job, kind), suppressed: muted });
+  // Individual alerts: P0, or P1 with an explicit early-career signal. Everything else that qualifies is delivered once,
+  // as a line in an hourly per-category digest (still exactly one notification per job).
+  return enqueue(db, {
+    dedupeKey: `job:${jobId}:${kind}${kind === "reopened" ? ":" + new Date().toISOString().slice(0, 10) : ""}`,
+    jobId,
+    channel,
+    payload: individual ? buildJobAlert(job, kind) : { digest: digestLine(job) },
+    suppressed: muted,
+    status: individual ? "pending" : "digest",
+  });
+}
+
+export function isIndividualAlert(a: Assessment, cfg: AppConfig): boolean {
+  if (a.is_internship) return false;
+  if (a.priority === "P0") return true;
+  const entrySignal = a.seniority === "entry" || (a.experience.min_years !== undefined && a.experience.min_years <= 1 && a.experience.required !== false);
+  return a.priority === "P1" && cfg.scoring.alerts.priority_channel_for.includes("P1") && entrySignal;
+}
+
+export function digestLine(job: JobForAlert): string {
+  const a = job.assessment;
+  const loc = job.locations.slice(0, 2).join("; ") || "location not stated";
+  const posted = job.employer_posted_at ? job.employer_posted_at.slice(0, 10) : "date n/a";
+  const title = safeText(`${job.company} — ${job.title}`, 140);
+  const link = /^https:\/\//.test(job.url) ? `[${title}](${job.url})` : title;
+  return `• **${a.priority}** ${link} · ${safeText(loc, 60)} · ${a.eligibility.replace("_", " ")} · posted ${posted} · \`${job.id}\``;
 }
 
 async function baselineSummary(db: Db): Promise<string> {
@@ -669,4 +695,23 @@ async function baselineSummary(db: Db): Promise<string> {
   const lines = top.map((r) => `${r.priority} ${r.score} · ${r.company} — ${r.title} (${r.id})`);
   log.info("baseline_complete", { counts });
   return [`📋 Baseline established (existing listings stored without individual alerts). ${counts}`, "Top existing matches:", ...lines, "Browse all: `npm run export` (CSV + searchable HTML, local only)."].join("\n");
+}
+
+/**
+ * After a scheduler gap, individual alerts still undelivered after `hours` are no longer urgent: fold them into the
+ * category digest instead of flooding #priority-jobs late. Each job is still notified exactly once.
+ */
+export async function demoteLateAlerts(db: Db, _cfg: AppConfig, now = new Date(), hours = 24): Promise<number> {
+  const before = new Date(now.getTime() - hours * 3600_000).toISOString();
+  const rows = (await db.execute({ sql: `SELECT id, job_id FROM notifications WHERE status = 'pending' AND job_id IS NOT NULL AND created_at < ?`, args: [before] })).rows;
+  let n = 0;
+  for (const r of rows) {
+    const job = await loadJobForAlert(db, String(r.job_id));
+    if (!job) continue;
+    const channel = CHANNEL[job.assessment.category] ?? "other-tech";
+    await db.execute({ sql: `UPDATE notifications SET status = 'digest', channel = ?, payload = ? WHERE id = ? AND status = 'pending'`, args: [channel, JSON.stringify({ digest: `${digestLine(job)} · _late (queued ${String(job.first_seen_at).slice(0, 10)})_` }), r.id] });
+    n++;
+  }
+
+  return n;
 }

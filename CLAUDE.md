@@ -48,6 +48,13 @@ Dead-man's switch: Healthchecks.io. See `docs/ARCHITECTURE.md`.
 - Write budget: source rows written on material change; heartbeat hourly for feeds, 6 h for ATS boards.
 
 ## Status (update every session)
+- 2026-12-17: Production review. GitHub cron fired only ~10×/4 days (see docs/ROADMAP.md "Production review"); external
+  trigger options await user approval. Added: hardware/semiconductor title filters, individual-vs-digest alert policy,
+  72 h expiry, 24 h late-alert digesting, rescoring (`npm run rescore`, auto in poll via fingerprint), neutral scoring
+  for incomplete profiles (`skills.complete`), twice-daily opportunities (`npm run opportunities`, opportunities.yml,
+  migration 4). Profile completion deferred by the user — do NOT search the computer for resumes; user will provide them.
+  Bump `ASSESS_RULES_VERSION` in src/core/rescore.ts whenever role/eligibility/scoring code changes; run
+  `npm run rescore` locally after big rule changes (full rescore ≈ 3.5 min on Turso).
 - 2026-12-13: DEPLOYED. Repo UMyesha/careerops (public, default branch `main`; `feat/phase1-mvp` kept). Workflows registered
   (they only registered after the first push to `main`); actionlint clean; CI green on Actions; unconfigured-DB guard verified.
   Turso seeded (employer registry copied from local validation; one-time baseline via local `poll --no-deadline`, 29m50s,

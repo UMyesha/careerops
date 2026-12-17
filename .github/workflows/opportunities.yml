@@ -1,0 +1,39 @@
+name: opportunities
+# Twice-daily alternative-opportunity digest: 8 AM and 6 PM America/New_York.
+# Several triggers per window because GitHub delays or drops scheduled runs; the code claims each slot once
+# (and every poll run also sends a due slot), so extra triggers never produce duplicate digests.
+# UTC hours cover both EST (UTC-5) and EDT (UTC-4).
+on:
+  schedule:
+    - cron: "7 12-17 * * *"   # 08:00 ET window
+    - cron: "7 22-23 * * *"   # 18:00 ET window
+    - cron: "7 0-3 * * *"     # 18:00 ET window (continued, after UTC midnight)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opportunities
+  cancel-in-progress: false
+
+jobs:
+  opportunities:
+    if: github.repository_owner == 'UMyesha'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Opportunity digest (aggregate-only logs)
+        run: npm run -s opportunities
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.DATABASE_AUTH_TOKEN }}
+          DISCORD_WEBHOOKS_JSON: ${{ secrets.DISCORD_WEBHOOKS_JSON }}

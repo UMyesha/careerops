@@ -49,8 +49,10 @@ export const ProfileSchema = z.object({
       /** ONLY skills the candidate can demonstrate. Never inferred. */
       verified: z.array(z.string()).default([]),
       learning: z.array(z.string()).default([]),
+      /** Set true only once the verified list is complete. Until then, unlisted skills are UNKNOWN (not missing) and never lower a score. */
+      complete: z.boolean().default(false),
     })
-    .default({ verified: [], learning: [] }),
+    .default({ verified: [], learning: [], complete: false }),
   projects: z
     .array(
       z.object({

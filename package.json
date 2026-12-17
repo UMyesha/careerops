@@ -22,7 +22,9 @@
     "discover:employers": "tsx src/cli/discover-employers.ts",
     "audit:employers": "tsx src/cli/audit-employers.ts",
     "profile:push": "tsx src/cli/secrets-push.ts --profile-only",
-    "track": "tsx src/cli/track.ts"
+    "track": "tsx src/cli/track.ts",
+    "rescore": "tsx src/cli/rescore.ts",
+    "opportunities": "tsx src/cli/opportunities.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

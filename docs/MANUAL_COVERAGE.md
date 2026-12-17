@@ -14,6 +14,11 @@ Generated from `config/employers.yaml` — regenerate after `npm run verify:empl
 3. **Indeed / Built In NYC / Wellfound / Handshake / HiringCafe**: create saved searches with email alerts the same way.
 4. Forward these alert emails to a dedicated mail folder; CareerOps does not read your email.
 
+## Alternative opportunities not monitored automatically
+See `manual:` in `config/opportunities.yaml` (NIH IRTA postbac — 403 to automated requests; Google and IBM
+apprenticeship pages moved/disallowed; Devpost — no permitted API, use its email alerts; Handshake/campus career fairs —
+login required; Tech:NYC events — page not found). Check these by hand or with `/careerops-opportunities`.
+
 ## Employers
 | Employer | Categories | Priority | Why manual |
 |---|---|---|---|
