@@ -19,7 +19,7 @@ async function main() {
   await migrate(db);
   try {
     const r = await runOpportunitiesIfDue(db, { force: !!f.force });
-    const d = await deliverOutbox(db, parseWebhooks(process.env.DISCORD_WEBHOOKS_JSON), dryRun ? dryRunSender : discordSender, { limit: 40, dryRun });
+    const d = await deliverOutbox(db, parseWebhooks(process.env.DISCORD_WEBHOOKS_JSON), dryRun ? dryRunSender : discordSender, { limit: 40, dryRun, keyPrefixes: ["opps:", "deadline:"] });
     console.log(JSON.stringify({ event: "opportunities_cli", ...r, delivered: d.sent, delivery_failed: d.failed }));
   } finally {
     db.close();

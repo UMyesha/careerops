@@ -154,3 +154,18 @@ describe("late alerts after a scheduler gap", () => {
     expect(st).toEqual([`digest:${n}`]);
   });
 });
+
+describe("outbox ordering", () => {
+  it("scheduled messages without a job go first; key prefixes restrict a delivery run", async () => {
+    const { deliverOutbox, enqueue } = await import("../src/notify/discord.js");
+    const db = await memDb();
+    for (let i = 0; i < 5; i++) await enqueue(db, { dedupeKey: `job:j${i}:new`, jobId: `j${i}`, channel: "priority-jobs", payload: {} });
+    await enqueue(db, { dedupeKey: "opps:2026-12-17T08:00:0", channel: "opportunities", payload: {} });
+    const order: string[] = [];
+    const hooks = { "priority-jobs": "https://discord.com/api/webhooks/1/a", deadlines: "https://discord.com/api/webhooks/2/b" };
+    await deliverOutbox(db, hooks, { send: async (u) => (order.push(u), { ok: true as const }) }, { limit: 1 });
+    expect(order).toEqual(["https://discord.com/api/webhooks/2/b"]); // opportunities → #deadlines fallback, sent first
+    await deliverOutbox(db, hooks, { send: async () => ({ ok: true as const }) }, { limit: 10, keyPrefixes: ["opps:"] });
+    expect(Number((await db.execute(`SELECT COUNT(*) c FROM notifications WHERE status = 'pending'`)).rows[0].c)).toBe(5);
+  });
+});

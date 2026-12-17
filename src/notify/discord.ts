@@ -79,15 +79,17 @@ export interface DeliveryStats {
   skipped_no_webhook: number;
 }
 
-export async function deliverOutbox(db: Db, hooks: WebhookMap, sender: Sender, opts: { limit: number; now?: Date; dryRun?: boolean }): Promise<DeliveryStats> {
+export async function deliverOutbox(db: Db, hooks: WebhookMap, sender: Sender, opts: { limit: number; now?: Date; dryRun?: boolean; keyPrefixes?: string[] }): Promise<DeliveryStats> {
   const now = opts.now ?? new Date();
   const staleBefore = new Date(now.getTime() - STALE_SENDING_MIN * 60_000).toISOString();
   const rows = (
     await db.execute({
       sql: `SELECT id, dedupe_key, job_id, channel, payload, status, attempts, retry_resent FROM notifications
-            WHERE status = 'pending' OR (status = 'failed' AND attempts < ?) OR (status = 'sending' AND sending_at < ? AND retry_resent = 0)
-            ORDER BY CASE WHEN channel = 'priority-jobs' THEN 0 ELSE 1 END, id LIMIT ?`,
-      args: [MAX_ATTEMPTS, staleBefore, opts.limit],
+            WHERE (status = 'pending' OR (status = 'failed' AND attempts < ?) OR (status = 'sending' AND sending_at < ? AND retry_resent = 0))
+              ${opts.keyPrefixes?.length ? `AND (${opts.keyPrefixes.map(() => "dedupe_key LIKE ?").join(" OR ")})` : ""}
+            -- few, scheduled messages first (status, digests, opportunities, reminders), then priority job alerts, then the rest
+            ORDER BY CASE WHEN job_id IS NULL THEN 0 WHEN channel = 'priority-jobs' THEN 1 ELSE 2 END, id LIMIT ?`,
+      args: [MAX_ATTEMPTS, staleBefore, ...(opts.keyPrefixes ?? []).map((p) => `${p.replace(/[%_]/g, "")}%`), opts.limit],
     })
   ).rows;
   const stats: DeliveryStats = { sent: 0, failed: 0, resent: 0, skipped_no_webhook: 0 };
